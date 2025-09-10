@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Hand Tracking Mobile</title>
+<style>
+  body {
+    margin: 0;
+    background: #111;
+    color: #fff;
+    font-family: sans-serif;
+    text-align: center;
+    overflow: hidden;
+  }
+  video {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    transform: scaleX(-1); /* mirror supaya natural */
+    opacity: 0.3;
+  }
+  #handIcon {
+    position: absolute;
+    width: 120px;
+    height: 120px;
+    pointer-events: none;
+    transform-origin: 50% 90%;
+  }
+  #status {
+    position: fixed;
+    top: 10px;
+    left: 10px;
+    background: rgba(0,0,0,0.5);
+    padding: 6px 10px;
+    border-radius: 6px;
+    font-size: 14px;
+  }
+</style>
+</head>
+<body>
+  <video id="input_video" autoplay playsinline></video>
+  <svg id="handIcon" viewBox="0 0 64 64" xmlns="http://www.w3.org/2000/svg">
+    <path d="M20 10c2-4 6-6 9-5s6 5 6 9v23c0 4-3 7-7 7H16c-4 0-7-4-7-8V22c0-6 6-12 12-12z" fill="#ffd6b3"/>
+  </svg>
+  <div id="status">Memuat model...</div>
+
+<script type="module">
+  import { Hands } from 'https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js';
+  import { Camera } from 'https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js';
+
+  const videoElement = document.getElementById('input_video');
+  const handIcon = document.getElementById('handIcon');
+  const status = document.getElementById('status');
+
+  const hands = new Hands({
+    locateFile: (file) => `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`
+  });
+
+  hands.setOptions({
+    maxNumHands: 1,
+    modelComplexity: 0,
+    minDetectionConfidence: 0.6,
+    minTrackingConfidence: 0.6
+  });
+
+  let pos = { x: window.innerWidth/2, y: window.innerHeight/2 };
+  const SMOOTH = 0.2;
+
+  hands.onResults((results) => {
+    if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+      const point = results.multiHandLandmarks[0][8]; // ujung telunjuk
+      const nx = 1 - point.x;
+      const ny = point.y;
+      const targetX = nx * window.innerWidth;
+      const targetY = ny * window.innerHeight;
+
+      pos.x += (targetX - pos.x) * SMOOTH;
+      pos.y += (targetY - pos.y) * SMOOTH;
+
+      handIcon.style.left = (pos.x - 60) + "px";
+      handIcon.style.top = (pos.y - 100) + "px";
+      status.textContent = "Tangan terdeteksi 👋";
+    } else {
+      status.textContent = "Tangan tidak terlihat";
+    }
+  });
+
+  const camera = new Camera(videoElement, {
+    onFrame: async () => {
+      await hands.send({ image: videoElement });
+    },
+    width: 640,
+    height: 480
+  });
+
+  camera.start().then(() => {
+    status.textContent = "Kamera aktif ✔";
+  }).catch(err => {
+    status.textContent = "Gagal buka kamera: " + err.message;
+  });
+</script>
+</body>
+</html>
